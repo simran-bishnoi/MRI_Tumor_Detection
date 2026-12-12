@@ -1,5 +1,6 @@
 import os
 import uuid
+import gdown
 import cv2
 import numpy as np
 from PIL import Image
@@ -14,8 +15,13 @@ app = Flask(__name__)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "best_resnet50_model.pth")
+FILE_ID = "1aE-G-Qeuw3dB0vG8_TYCOiWHolOW04pN"
 OUTPUT_DIR = os.path.join(BASE_DIR, "static", "outputs")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+if not os.path.exists(MODEL_PATH):
+    print("Downloading model from Google Drive...")
+    gdown.download(id=FILE_ID, output=MODEL_PATH, quiet=False)
 
 CLASSES = ["glioma", "meningioma", "notumor", "pituitary"]
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -61,9 +67,9 @@ def generate_gradcam(img_tensor, class_idx, resized_rgb):
     fwd_handle.remove()
     bwd_handle.remove()
 
-    act = activations[0][0]      # (C, H, W)
-    grad = gradients[0][0]     # (C, H, W)
-    weights = grad.mean(dim=(1, 2))  # (C,)
+    act = activations[0][0]
+    grad = gradients[0][0]
+    weights = grad.mean(dim=(1, 2))
 
     cam = torch.zeros(act.shape[1:], dtype=torch.float32, device=DEVICE)
     for c, w in enumerate(weights):
@@ -130,11 +136,6 @@ def predict():
         "cam_url": f"/static/outputs/{cam_filename}",
     })
 
-
-if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
-
-import os
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
