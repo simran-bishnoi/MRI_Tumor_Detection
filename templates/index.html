@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brain Tumor MRI Classification</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- UPLOAD & CAPTURE VIEW -->
+    <section id="uploadView" class="view active">
+      <header class="console-header">
+        <div class="title-row">
+          <span class="clinical-cross" aria-hidden="true">+</span>
+          <h1>Brain Tumor MRI Classification</h1>
+        </div>
+        <p class="subtitle">Clinical Decision Support Console</p>
+      </header>
+
+      <div class="dual-grid">
+        <!-- Left Card: Live Clinical Camera Capture -->
+        <div class="panel-card">
+          <h2 class="panel-title">Live Clinical Camera Capture</h2>
+          <div class="viewport-box" id="cameraViewport">
+            <div id="cameraPlaceholder" class="camera-placeholder" aria-hidden="true">
+              <svg class="camera-svg-icon" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M23 14L19 20H12C9.79086 20 8 21.7909 8 24V46C8 48.2091 9.79086 50 12 50H52C54.2091 50 56 48.2091 56 46V24C56 21.7909 54.2091 20 52 20H45L41 14H23Z" stroke="#7c93aa" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="32" cy="35" r="9.5" stroke="#7c93aa" stroke-width="2.6"/>
+                <circle cx="47.5" cy="25.5" r="2" fill="#7c93aa"/>
+              </svg>
+            </div>
+            <video id="cameraVideo" autoplay playsinline muted class="hidden"></video>
+            <img id="capturedPreview" alt="Captured MRI preview" class="hidden" />
+            <canvas id="captureCanvas" class="hidden"></canvas>
+            <div class="scan-reticle" aria-hidden="true"></div>
+          </div>
+
+          <div class="camera-controls">
+            <button type="button" id="captureBtn" class="btn btn-primary full-width">
+              <span class="btn-icon" aria-hidden="true">&#9635;</span>
+              <span id="captureBtnText">Capture MRI Scan</span>
+            </button>
+            <button type="button" id="retakeBtn" class="btn btn-secondary hidden">
+              Retake Scan
+            </button>
+          </div>
+          <p id="cameraStatus" class="helper-note hidden"></p>
+        </div>
+
+        <!-- Right Card: Diagnostic Image Upload -->
+        <div class="panel-card">
+          <h2 class="panel-title">Diagnostic Image Upload</h2>
+          <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="Upload brain MRI scan">
+            <input type="file" id="fileInput" accept="image/*,.dcm" hidden />
+            <div id="dropEmptyState" class="drop-empty">
+              <div class="upload-icon-box" aria-hidden="true">MRI</div>
+              <p class="drop-main">Drag &amp; drop brain MRI scan here</p>
+              <p class="drop-sub">Supports DICOM, PNG, JPG, JPEG | Axial, Sagittal, Coronal scans</p>
+              <button type="button" id="browseBtn" class="btn btn-teal">Browse Local Storage</button>
+            </div>
+            <div id="filePreviewState" class="file-preview hidden">
+              <img id="uploadedPreview" alt="Uploaded MRI preview" />
+              <div class="file-meta">
+                <span id="fileNameLabel">No file selected</span>
+                <button type="button" id="clearFileBtn" class="link-btn">Remove</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <button type="button" id="analyzeBtn" class="btn btn-primary analyze-btn">
+          <span class="btn-icon" aria-hidden="true">&#10035;</span>
+          <span>Execute Tumor Classification &amp; Grad-CAM Analysis</span>
+        </button>
+      </div>
+
+      <div id="errorBanner" class="error-banner hidden" role="alert"></div>
+    </section>
+
+    <!-- MEDICAL HEARTBEAT LOADING VIEW -->
+    <section id="loadingView" class="view" aria-live="polite">
+      <div class="heartbeat-card">
+        <div class="heartbeat-badge">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span>NEURO-DIAGNOSTIC TELEMETRY ACTIVE</span>
+        </div>
+
+        <div class="ecg-stage">
+          <svg class="ecg-svg" viewBox="0 0 600 140" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="ecgGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#2ea8ff" stop-opacity="0.15" />
+                <stop offset="50%" stop-color="#38bdf8" stop-opacity="1" />
+                <stop offset="100%" stop-color="#22c55e" stop-opacity="0.95" />
+              </linearGradient>
+            </defs>
+            <line x1="0" y1="70" x2="600" y2="70" class="ecg-baseline" />
+            <path
+              class="ecg-path"
+              fill="none"
+              stroke="url(#ecgGlow)"
+              stroke-width="3.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M 0,70 L 70,70 L 88,63 L 102,70 L 116,70 L 126,56 L 136,112 L 148,14 L 160,96 L 170,70 L 190,62 L 212,70
+                 L 290,70 L 308,63 L 322,70 L 336,70 L 346,56 L 356,112 L 368,14 L 380,96 L 390,70 L 410,62 L 432,70
+                 L 510,70 L 528,63 L 542,70 L 556,70 L 566,56 L 576,112 L 588,14 L 600,70"
+            />
+          </svg>
+          <div class="heart-rate-readout">
+            <span class="heart-icon" aria-hidden="true">&#10084;</span>
+            <span id="loadingStageText">Acquiring scan &amp; running ResNet50 + Grad-CAM...</span>
+          </div>
+        </div>
+
+        <p class="loading-subtext">
+          Please wait while the MRI scan is processed and class activation heatmaps are generated.
+        </p>
+      </div>
+    </section>
+
+    <!-- DIAGNOSTIC REPORT VIEW -->
+    <section id="resultView" class="view">
+      <header class="report-topbar">
+        <button type="button" id="newScanBtn" class="btn btn-dark-outline">&#8592; New Scan</button>
+        <div class="report-heading-group">
+          <h1>Brain Tumor MRI Classification</h1>
+          <p class="subtitle">Clinical Decision Support Console - Diagnostic Report <span id="reportId">#MRI-74291</span></p>
+        </div>
+        <div class="topbar-spacer"></div>
+      </header>
+
+      <div class="finding-banner" id="findingBanner">
+        <div id="findingTitle" class="finding-main">
+          Diagnostic Finding: GLIOMA (Confidence: 96.72%)
+        </div>
+        <div id="findingSub" class="finding-sub">
+          &#9888; Pathological Mass Detected - Clinical Correlation Recommended
+        </div>
+        <div id="findingMeta" class="finding-meta">
+          Model: Fine-Tuned ResNet50 | Processing Time: 0.42s | Interpretability: Grad-CAM
+        </div>
+      </div>
+
+      <div class="visual-comparison-grid">
+        <div class="panel-card result-image-card">
+          <h2 class="panel-title center-title">Original Patient MRI Scan</h2>
+          <div class="mri-frame">
+            <img id="originalResultImg" alt="Original patient MRI scan" />
+          </div>
+          <p id="originalCaption" class="frame-caption">Input Slice: 224 x 224 | Axial View</p>
+        </div>
+
+        <div class="panel-card result-image-card">
+          <h2 class="panel-title center-title">Grad-CAM Heatmap Analysis</h2>
+          <div class="mri-frame">
+            <img id="gradcamResultImg" alt="Grad-CAM heatmap analysis" />
+          </div>
+          <p id="gradcamCaption" class="frame-caption">Attention Mapping: Layer4 Activations (Tumor Highlighted)</p>
+        </div>
+      </div>
+
+      <div class="summary-strip">
+        <div class="summary-heading">Subtle, Concise Diagnostic Summary</div>
+        <div id="probabilitiesRow" class="prob-pills"></div>
+      </div>
+
+      <div class="report-actions no-print">
+        <button type="button" id="printBtn" class="btn btn-slate">Print Diagnostic Report</button>
+        <button type="button" id="processNextBtn" class="btn btn-primary">Process Next Patient Scan</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
